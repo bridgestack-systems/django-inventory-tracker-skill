@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 fw-bold mb-0">
+        <i class="bi bi-box-seam me-2 text-primary"></i>Inventory
+        <span class="badge bg-secondary ms-2 fs-6">{{ total_count }}</span>
+    </h1>
+    <a href="{% url 'inventory:item_add' %}" class="btn btn-success">
+        <i class="bi bi-plus-circle me-1"></i>Add Item
+    </a>
+</div>
+
+<!-- Search & Filters -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" id="filter-form">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold text-muted">Search</label>
+                    {{ form.q }}
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-muted">Category</label>
+                    {{ form.category }}
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-muted">Stock Status</label>
+                    {{ form.stock_status }}
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold text-muted">Sort By</label>
+                    {{ form.sort }}
+                </div>
+                <div class="col-6 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-search me-1"></i>Filter
+                    </button>
+                    <a href="{% url 'inventory:inventory_list' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Inventory Table -->
+<div class="card border-0 shadow-sm">
+    {% if items %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Supplier</th>
+                    <th class="text-end">Quantity</th>
+                    <th class="text-end">Unit Price</th>
+                    <th class="text-end">Total Value</th>
+                    <th>Status</th>
+                    <th>Last Updated</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr class="{% if item.quantity == 0 %}table-danger{% elif item.is_low_stock %}table-warning{% endif %}">
+                    <td>
+                        <a href="{% url 'inventory:item_detail' item.pk %}" class="text-decoration-none fw-semibold">
+                            {{ item.name }}
+                        </a>
+                        {% if item.description %}
+                        <div class="small text-muted text-truncate" style="max-width:200px">{{ item.description }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="?category={{ item.category.pk }}" class="badge bg-secondary-subtle text-secondary text-decoration-none">
+                            {{ item.category }}
+                        </a>
+                    </td>
+                    <td>
+                        {% if item.supplier %}
+                            <span class="small">{{ item.supplier.name }}</span>
+                        {% else %}
+                            <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <span class="fw-semibold">{{ item.quantity|floatformat:"-2" }}</span>
+                        <span class="text-muted small">{{ item.unit }}</span>
+                        {% if item.reorder_level > 0 %}
+                        <div class="small text-muted">min: {{ item.reorder_level|floatformat:"-2" }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">${{ item.unit_price|floatformat:2 }}</td>
+                    <td class="text-end fw-semibold">${{ item.total_value|floatformat:2 }}</td>
+                    <td>
+                        {% if item.quantity == 0 %}
+                            <span class="badge bg-danger">Out of Stock</span>
+                        {% elif item.is_low_stock %}
+                            <span class="badge bg-warning text-dark">Low Stock</span>
+                        {% else %}
+                            <span class="badge bg-success">In Stock</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ item.last_updated|date:"M d, Y" }}</td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm">
+                            <a href="{% url 'inventory:stock_adjustment' item.pk %}"
+                               class="btn btn-outline-success" title="Adjust Stock">
+                                <i class="bi bi-arrows-collapse"></i>
+                            </a>
+                            <a href="{% url 'inventory:item_edit' item.pk %}"
+                               class="btn btn-outline-primary" title="Edit">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'inventory:item_delete' item.pk %}"
+                               class="btn btn-outline-danger" title="Delete">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <small class="text-muted">
+            Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} items
+        </small>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="card-body text-center py-5">
+        <i class="bi bi-search display-3 text-muted d-block mb-3"></i>
+        <h5 class="fw-bold">No items found</h5>
+        <p class="text-muted">
+            {% if search_query %}
+                No results for "{{ search_query }}". Try a different search.
+            {% else %}
+                No inventory items match your filters.
+            {% endif %}
+        </p>
+        <a href="{% url 'inventory:inventory_list' %}" class="btn btn-outline-secondary me-2">Clear Filters</a>
+        <a href="{% url 'inventory:item_add' %}" class="btn btn-success">Add Item</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

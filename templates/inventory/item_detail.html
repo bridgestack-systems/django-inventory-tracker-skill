@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ item.name }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'inventory:dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:inventory_list' %}">Inventory</a></li>
+        <li class="breadcrumb-item active">{{ item.name }}</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">{{ item.name }}</h1>
+        <a href="{% url 'inventory:inventory_list' %}?category={{ item.category.pk }}"
+           class="badge bg-secondary-subtle text-secondary text-decoration-none fs-6">
+            <i class="bi bi-tag me-1"></i>{{ item.category }}
+        </a>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'inventory:stock_adjustment' item.pk %}" class="btn btn-success">
+            <i class="bi bi-arrows-collapse me-1"></i>Adjust Stock
+        </a>
+        <a href="{% url 'inventory:item_edit' item.pk %}" class="btn btn-primary">
+            <i class="bi bi-pencil me-1"></i>Edit
+        </a>
+        <a href="{% url 'inventory:item_delete' item.pk %}" class="btn btn-outline-danger">
+            <i class="bi bi-trash"></i>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Item Details -->
+    <div class="col-lg-8">
+        <div class="row g-3 mb-4">
+            <!-- Stock Status Card -->
+            <div class="col-sm-4">
+                <div class="card border-0 shadow-sm text-center h-100
+                    {% if item.quantity == 0 %}border-danger bg-danger-subtle
+                    {% elif item.is_low_stock %}border-warning bg-warning-subtle
+                    {% else %}bg-success-subtle{% endif %}">
+                    <div class="card-body py-4">
+                        <div class="display-4 fw-bold">
+                            {{ item.quantity|floatformat:"-2" }}
+                        </div>
+                        <div class="text-muted">{{ item.get_unit_display }}</div>
+                        <div class="mt-2">
+                            {% if item.quantity == 0 %}
+                                <span class="badge bg-danger fs-6">Out of Stock</span>
+                            {% elif item.is_low_stock %}
+                                <span class="badge bg-warning text-dark fs-6">Low Stock</span>
+                            {% else %}
+                                <span class="badge bg-success fs-6">In Stock</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="card border-0 shadow-sm text-center h-100">
+                    <div class="card-body py-4">
+                        <div class="display-5 fw-bold text-primary">${{ item.unit_price|floatformat:2 }}</div>
+                        <div class="text-muted">per {{ item.get_unit_display }}</div>
+                        <div class="small text-muted mt-2">Unit Price</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="card border-0 shadow-sm text-center h-100">
+                    <div class="card-body py-4">
+                        <div class="display-5 fw-bold text-success">${{ item.total_value|floatformat:2 }}</div>
+                        <div class="text-muted">total value</div>
+                        <div class="small text-muted mt-2">Inventory Value</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Item Info -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">Item Details</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Name</dt>
+                    <dd class="col-sm-8">{{ item.name }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Category</dt>
+                    <dd class="col-sm-8">{{ item.category }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Supplier</dt>
+                    <dd class="col-sm-8">
+                        {% if item.supplier %}
+                            <a href="{% url 'inventory:supplier_list' %}">{{ item.supplier.name }}</a>
+                        {% else %}
+                            <span class="text-muted">Not assigned</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Reorder Level</dt>
+                    <dd class="col-sm-8">
+                        {{ item.reorder_level|floatformat:"-2" }} {{ item.unit }}
+                        {% if item.is_low_stock %}
+                            <span class="badge bg-warning text-dark ms-2">Below reorder level</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Description</dt>
+                    <dd class="col-sm-8">{{ item.description|default:'—' }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Last Updated</dt>
+                    <dd class="col-sm-8">{{ item.last_updated|date:"N j, Y, g:i a" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Created</dt>
+                    <dd class="col-sm-8 mb-0">{{ item.created_at|date:"N j, Y" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Adjust + Adjustments Log -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-arrows-collapse me-2 text-success"></i>Quick Adjust
+            </div>
+            <div class="card-body">
+                <a href="{% url 'inventory:stock_adjustment' item.pk %}" class="btn btn-success w-100 mb-2">
+                    <i class="bi bi-plus-circle me-1"></i>Add Stock
+                </a>
+                <a href="{% url 'inventory:stock_adjustment' item.pk %}" class="btn btn-outline-danger w-100">
+                    <i class="bi bi-dash-circle me-1"></i>Remove Stock
+                </a>
+            </div>
+        </div>
+
+        <!-- Stock History -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-clock-history me-2 text-secondary"></i>Adjustment History
+            </div>
+            {% if adjustments %}
+            <div class="list-group list-group-flush">
+                {% for adj in adjustments %}
+                <div class="list-group-item px-3 py-2">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="badge {% if adj.adjustment_type == 'add' %}bg-success{% elif adj.adjustment_type == 'remove' %}bg-danger{% else %}bg-info{% endif %} me-1">
+                                {{ adj.get_adjustment_type_display }}
+                            </span>
+                            <span class="fw-semibold">{{ adj.quantity|floatformat:"-2" }} {{ item.unit }}</span>
+                            {% if adj.reason %}
+                            <div class="small text-muted">{{ adj.reason }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="text-end small text-muted">
+                            <div>{{ adj.previous_quantity|floatformat:"-2" }} → {{ adj.new_quantity|floatformat:"-2" }}</div>
+                            <div>{{ adj.created_at|timesince }} ago</div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="bi bi-clock-history d-block mb-2 fs-4"></i>
+                No adjustments recorded
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

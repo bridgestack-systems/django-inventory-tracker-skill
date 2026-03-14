@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'inventory:dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:inventory_list' %}">Inventory</a></li>
+        {% if item %}
+        <li class="breadcrumb-item"><a href="{% url 'inventory:item_detail' item.pk %}">{{ item.name }}</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active">{{ title }}</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h4 class="mb-0 fw-bold">
+                    <i class="bi bi-{% if item %}pencil{% else %}plus-circle{% endif %} me-2 text-primary"></i>
+                    {{ title }}
+                </h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        <!-- Name -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="{{ form.name.id_for_label }}">
+                                Item Name <span class="text-danger">*</span>
+                            </label>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                            <div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Category & Supplier -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.category.id_for_label }}">
+                                Category <span class="text-danger">*</span>
+                            </label>
+                            {{ form.category }}
+                            {% if form.category.errors %}
+                            <div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.supplier.id_for_label }}">
+                                Supplier
+                            </label>
+                            {{ form.supplier }}
+                            {% if form.supplier.errors %}
+                            <div class="text-danger small mt-1">{{ form.supplier.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Quantity & Unit -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" for="{{ form.quantity.id_for_label }}">
+                                Quantity <span class="text-danger">*</span>
+                            </label>
+                            {{ form.quantity }}
+                            {% if form.quantity.errors %}
+                            <div class="text-danger small mt-1">{{ form.quantity.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" for="{{ form.unit.id_for_label }}">
+                                Unit <span class="text-danger">*</span>
+                            </label>
+                            {{ form.unit }}
+                            {% if form.unit.errors %}
+                            <div class="text-danger small mt-1">{{ form.unit.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" for="{{ form.unit_price.id_for_label }}">
+                                Unit Price ($) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                {{ form.unit_price }}
+                            </div>
+                            {% if form.unit_price.errors %}
+                            <div class="text-danger small mt-1">{{ form.unit_price.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Reorder Level -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.reorder_level.id_for_label }}">
+                                Reorder Level
+                            </label>
+                            {{ form.reorder_level }}
+                            <div class="form-text">Alert when quantity falls below this level</div>
+                            {% if form.reorder_level.errors %}
+                            <div class="text-danger small mt-1">{{ form.reorder_level.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="{{ form.description.id_for_label }}">
+                                Description
+                            </label>
+                            {{ form.description }}
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    <div class="d-flex justify-content-between">
+                        <a href="{% if item %}{% url 'inventory:item_detail' item.pk %}{% else %}{% url 'inventory:inventory_list' %}{% endif %}"
+                           class="btn btn-outline-secondary">
+                            <i class="bi bi-x me-1"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-check2 me-1"></i>{{ submit_label }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}Adjust Stock - {{ item.name }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'inventory:dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:inventory_list' %}">Inventory</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:item_detail' item.pk %}">{{ item.name }}</a></li>
+        <li class="breadcrumb-item active">Adjust Stock</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <!-- Current Stock Card -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="me-4">
+                        <div class="text-muted small fw-semibold text-uppercase">Current Stock</div>
+                        <div class="display-5 fw-bold {% if item.quantity == 0 %}text-danger{% elif item.is_low_stock %}text-warning{% else %}text-success{% endif %}">
+                            {{ item.quantity|floatformat:"-2" }}
+                        </div>
+                        <div class="text-muted">{{ item.get_unit_display }}</div>
+                    </div>
+                    <div class="ms-auto text-end">
+                        <div class="fw-semibold fs-5">{{ item.name }}</div>
+                        <div class="text-muted">{{ item.category }}</div>
+                        <div class="mt-2">
+                            {% if item.quantity == 0 %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                            {% elif item.is_low_stock %}
+                                <span class="badge bg-warning text-dark">Low Stock (min: {{ item.reorder_level|floatformat:"-2" }})</span>
+                            {% else %}
+                                <span class="badge bg-success">In Stock</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Adjustment Form -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-arrows-collapse me-2 text-success"></i>Stock Adjustment
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {% for error in form.non_field_errors %}
+                        <div><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Adjustment Type Buttons -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Adjustment Type</label>
+                        <div class="d-flex gap-2" id="type-buttons">
+                            <button type="button" class="btn btn-outline-success flex-fill adj-type-btn active"
+                                    data-value="add" onclick="setAdjType('add')">
+                                <i class="bi bi-plus-circle me-1"></i>Add Stock
+                            </button>
+                            <button type="button" class="btn btn-outline-danger flex-fill adj-type-btn"
+                                    data-value="remove" onclick="setAdjType('remove')">
+                                <i class="bi bi-dash-circle me-1"></i>Remove Stock
+                            </button>
+                            <button type="button" class="btn btn-outline-info flex-fill adj-type-btn"
+                                    data-value="set" onclick="setAdjType('set')">
+                                <i class="bi bi-pencil-square me-1"></i>Set Qty
+                            </button>
+                        </div>
+                        <select name="adjustment_type" id="{{ form.adjustment_type.id_for_label }}"
+                                class="d-none">
+                            {% for val, label in form.adjustment_type.field.choices %}
+                            <option value="{{ val }}" {% if val == 'add' %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if form.adjustment_type.errors %}
+                        <div class="text-danger small mt-1">{{ form.adjustment_type.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Quantity -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ form.quantity.id_for_label }}">
+                            Quantity <span class="text-danger">*</span>
+                        </label>
+                        {{ form.quantity }}
+                        <div id="new-qty-preview" class="form-text fw-semibold"></div>
+                        {% if form.quantity.errors %}
+                        <div class="text-danger small mt-1">{{ form.quantity.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Reason -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold" for="{{ form.reason.id_for_label }}">
+                            Reason <span class="text-muted fw-normal">(optional)</span>
+                        </label>
+                        {{ form.reason }}
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'inventory:item_detail' item.pk %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-x me-1"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success px-4" id="submit-btn">
+                            <i class="bi bi-check2 me-1"></i>Apply Adjustment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const currentQty = {{ item.quantity }};
+const unit = "{{ item.get_unit_display }}";
+
+function setAdjType(val) {
+    document.querySelector('select[name="adjustment_type"]').value = val;
+    document.querySelectorAll('.adj-type-btn').forEach(btn => {
+        btn.classList.remove('active', 'btn-success', 'btn-danger', 'btn-info');
+        btn.classList.add(
+            btn.dataset.value === 'add' ? 'btn-outline-success' :
+            btn.dataset.value === 'remove' ? 'btn-outline-danger' : 'btn-outline-info'
+        );
+    });
+    const active = document.querySelector(`.adj-type-btn[data-value="${val}"]`);
+    active.classList.remove(`btn-outline-success`, 'btn-outline-danger', 'btn-outline-info');
+    active.classList.add(
+        val === 'add' ? 'btn-success' : val === 'remove' ? 'btn-danger' : 'btn-info'
+    );
+    updatePreview();
+}
+
+function updatePreview() {
+    const type = document.querySelector('select[name="adjustment_type"]').value;
+    const qty = parseFloat(document.querySelector('input[name="quantity"]').value) || 0;
+    const preview = document.getElementById('new-qty-preview');
+    let newQty;
+
+    if (type === 'add') newQty = currentQty + qty;
+    else if (type === 'remove') newQty = Math.max(0, currentQty - qty);
+    else newQty = qty;
+
+    if (qty > 0) {
+        preview.innerHTML = `New quantity will be: <span class="text-primary">${newQty.toFixed(2)} ${unit}</span>`;
+    } else {
+        preview.innerHTML = '';
+    }
+}
+
+document.querySelector('input[name="quantity"]').addEventListener('input', updatePreview);
+setAdjType('add');
+</script>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 fw-bold mb-0">
+        <i class="bi bi-bar-chart me-2 text-primary"></i>Inventory Reports
+    </h1>
+</div>
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body py-3">
+                <div class="fs-2 fw-bold text-primary">{{ total_items }}</div>
+                <div class="small text-muted">Total Items</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body py-3">
+                <div class="fs-2 fw-bold text-success">${{ total_value|floatformat:2 }}</div>
+                <div class="small text-muted">Total Inventory Value</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body py-3">
+                <div class="fs-2 fw-bold text-warning">{{ low_stock_count }}</div>
+                <div class="small text-muted">Low Stock Items</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body py-3">
+                <div class="fs-2 fw-bold text-danger">{{ out_of_stock_count }}</div>
+                <div class="small text-muted">Out of Stock Items</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Category Breakdown -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-pie-chart me-2 text-primary"></i>Value by Category
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Category</th>
+                            <th class="text-center">Items</th>
+                            <th class="text-end">Total Value</th>
+                            <th class="text-center">Low Stock</th>
+                            <th>Value Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stat in category_stats %}
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="{% url 'inventory:inventory_list' %}?category={{ stat.category.pk }}"
+                                   class="text-decoration-none">{{ stat.category.name }}</a>
+                            </td>
+                            <td class="text-center">{{ stat.item_count }}</td>
+                            <td class="text-end">${{ stat.total_value|floatformat:2 }}</td>
+                            <td class="text-center">
+                                {% if stat.low_stock_count > 0 %}
+                                <span class="badge bg-warning text-dark">{{ stat.low_stock_count }}</span>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td style="min-width:120px">
+                                {% if total_value > 0 %}
+                                {% widthratio stat.total_value total_value 100 as pct %}
+                                <div class="progress" style="height:6px">
+                                    <div class="progress-bar bg-primary" style="width:{{ pct }}%"></div>
+                                </div>
+                                <div class="small text-muted">{{ pct }}%</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No data available</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Value Items -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-trophy me-2 text-warning"></i>Top 10 by Value
+            </div>
+            <div class="list-group list-group-flush">
+                {% for item in top_value_items %}
+                <a href="{% url 'inventory:item_detail' item.pk %}"
+                   class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-4 py-2">
+                    <div>
+                        <div class="fw-semibold small">{{ item.name }}</div>
+                        <div class="text-muted" style="font-size:0.75rem">{{ item.category }} &bull; {{ item.quantity|floatformat:"-2" }} {{ item.unit }}</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold text-success">${{ item.total_value|floatformat:2 }}</div>
+                        {% if item.is_low_stock %}
+                        <span class="badge bg-warning text-dark" style="font-size:0.65rem">Low Stock</span>
+                        {% endif %}
+                    </div>
+                </a>
+                {% empty %}
+                <div class="list-group-item text-center text-muted py-4">No items found</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
